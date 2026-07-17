@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Delta Track Dashboard - Monitor product prices, view analytics, and manage your watchlist.">
+    <title>Dashboard - Delta Track</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>△</text></svg>">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Loading Delta Track...</div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="dashboard-layout" id="dashboardLayout" style="display: none;">
+        
+        <!-- Mobile Sidebar Toggle -->
+        <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">☰</button>
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+        <!-- ════════ SIDEBAR ════════ -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">△</div>
+                <div class="sidebar-brand">
+                    <h2>DELTA TRACK</h2>
+                    <span>PRICE MONITOR</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">
+                    <div class="nav-section-title">Main</div>
+                    <div class="nav-item active" id="navDashboard" onclick="navigateTo('dashboard')">
+                        <span class="nav-icon">📊</span>
+                        <span>Dashboard</span>
+                    </div>
+                    <div class="nav-item" id="navProducts" onclick="navigateTo('products')">
+                        <span class="nav-icon">📦</span>
+                        <span>Watchlist</span>
+                        <span class="nav-badge" id="navProductCount">0</span>
+                    </div>
+                    <div class="nav-item" id="navAnalytics" onclick="navigateTo('analytics')">
+                        <span class="nav-icon">📈</span>
+                        <span>Analytics</span>
+                    </div>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title">System</div>
+                    <div class="nav-item" id="navScheduler" onclick="navigateTo('scheduler')">
+                        <span class="nav-icon">⏰</span>
+                        <span>Scheduler</span>
+                    </div>
+                    <div class="nav-item" id="navSettings" onclick="navigateTo('settings')">
+                        <span class="nav-icon">⚙️</span>
+                        <span>Settings</span>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-card">
+                    <div class="user-avatar" id="userAvatar">U</div>
+                    <div class="user-info">
+                        <div class="user-name" id="userName">User</div>
+                        <div class="user-email" id="userEmail">user@email.com</div>
+                    </div>
+                    <button class="btn-logout" onclick="handleLogout()" title="Sign Out">🚪</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ════════ MAIN CONTENT ════════ -->
+        <main class="main-content">
+
+            <!-- ═══ DASHBOARD VIEW ═══ -->
+            <div id="dashboardView">
+                <div class="page-header animate-fade-in">
+                    <div>
+                        <h1>Dashboard</h1>
+                        <p>Real-time overview of your price monitoring ecosystem</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openAddProductModal()">
+                        ➕ Track Product
+                    </button>
+                </div>
+
+                <!-- Stats Grid -->
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card primary animate-fade-in">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">📦</div>
+                        </div>
+                        <div class="stat-card-value" id="statTotalProducts">0</div>
+                        <div class="stat-card-label">Total Products</div>
+                    </div>
+                    <div class="stat-card success animate-fade-in-delay">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">✅</div>
+                        </div>
+                        <div class="stat-card-value" id="statActiveProducts">0</div>
+                        <div class="stat-card-label">Active Tracking</div>
+                    </div>
+                    <div class="stat-card warning animate-fade-in-delay-2">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">🔔</div>
+                        </div>
+                        <div class="stat-card-value" id="statAlerts">0</div>
+                        <div class="stat-card-label">Alerts Triggered</div>
+                    </div>
+                    <div class="stat-card info animate-fade-in-delay-3">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">🎯</div>
+                        </div>
+                        <div class="stat-card-value" id="statTargetsMet">0</div>
+                        <div class="stat-card-label">Targets Met</div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div>
+                        <!-- Chart -->
+                        <div class="chart-container animate-fade-in-delay">
+                            <div class="chart-header">
+                                <h3>📉 Price Trends</h3>
+                                <select class="form-input" id="chartProductSelect" onchange="loadProductChart()" style="width: 200px; padding: 8px 12px;">
+                                    <option value="">Select product...</option>
+                                </select>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="priceChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Recent Products (preview) -->
+                        <div class="products-section animate-fade-in-delay-2">
+                            <div class="section-header">
+                                <h2>🔍 Tracked Products</h2>
+                                <button class="btn btn-ghost btn-sm" onclick="navigateTo('products')">View All →</button>
+                            </div>
+                            <div class="products-grid" id="productsGrid" style="margin-top: 16px;">
+                            </div>
+                            <div class="empty-state" id="emptyState" style="display: none;">
+                                <div class="empty-state-icon">📦</div>
+                                <h3>No products yet</h3>
+                                <p>Start tracking product prices by adding your first item to the watchlist.</p>
+                                <button class="btn btn-primary" onclick="openAddProductModal()">
+                                    ➕ Add Your First Product
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Activity Feed -->
+                    <div>
+                        <div class="activity-feed animate-fade-in-delay-3">
+                            <div class="activity-header">
+                                <h3>⚡ Recent Activity</h3>
+                            </div>
+                            <div id="activityList">
+                                <div class="empty-state" style="padding: 32px 16px;">
+                                    <div class="empty-state-icon" style="font-size: 40px;">⚡</div>
+                                    <h3 style="font-size: 16px;">No activity yet</h3>
+                                    <p style="font-size: 13px;">Price changes will appear here</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Scheduler Status on Dashboard -->
+                        <div class="chart-container animate-fade-in-delay-3" style="margin-top: 24px;">
+                            <div class="chart-header">
+                                <h3>⏰ Scheduler</h3>
+                                <span class="product-status active" id="dashSchedulerBadge">Running</span>
+                            </div>
+                            <div style="display: grid; gap: 12px;">
+                                <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border-subtle);">
+                                    <span style="color: var(--dark-400); font-size: 13px;">Next Check</span>
+                                    <span style="color: var(--dark-200); font-size: 13px; font-weight: 600;" id="dashNextCheck">-</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; padding: 8px 0;">
+                                    <span style="color: var(--dark-400); font-size: 13px;">Products Checked</span>
+                                    <span style="color: var(--dark-200); font-size: 13px; font-weight: 600;" id="dashChecked">0</span>
+                                </div>
+                            </div>
+                            <button class="btn btn-ghost btn-sm" style="margin-top: 12px; width: 100%;" onclick="navigateTo('scheduler')">View Scheduler →</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ WATCHLIST VIEW ═══ -->
+            <div id="watchlistView" style="display: none;">
+                <div class="page-header animate-fade-in">
+                    <div>
+                        <h1>Watchlist</h1>
+                        <p>Manage and monitor all your tracked products</p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn btn-ghost" onclick="exportWatchlistCSV()" title="Export to CSV">
+                            📥 Export CSV
+                        </button>
+                        <button class="btn btn-primary" onclick="openAddProductModal()">
+                            ➕ Track Product
+                        </button>
+                    </div>
+                </div>
+
+                <div class="products-section animate-fade-in-delay">
+                    <div class="section-header">
+                        <h2>📦 Your Products (<span id="watchlistCount">0</span>)</h2>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <select class="form-input" id="watchlistSort" onchange="sortWatchlistProducts()" style="padding: 8px 12px; width: 160px;">
+                                <option value="newest">Newest First</option>
+                                <option value="oldest">Oldest First</option>
+                                <option value="name_asc">Name A-Z</option>
+                                <option value="name_desc">Name Z-A</option>
+                                <option value="price_low">Price: Low-High</option>
+                                <option value="price_high">Price: High-Low</option>
+                                <option value="delta_low">Delta: Low-High</option>
+                            </select>
+                            <div class="search-bar">
+                                <span class="search-icon">🔎</span>
+                                <input type="text" id="watchlistSearch" placeholder="Search products..." oninput="filterWatchlistProducts()">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="filter-pills" id="watchlistFilterPills">
+                        <button class="filter-pill active" onclick="filterWatchlistByStatus('all', this)">All</button>
+                        <button class="filter-pill" onclick="filterWatchlistByStatus('active', this)">Active</button>
+                        <button class="filter-pill" onclick="filterWatchlistByStatus('price_met', this)">Target Met</button>
+                        <button class="filter-pill" onclick="filterWatchlistByStatus('paused', this)">Paused</button>
+                        <button class="filter-pill" onclick="filterWatchlistByStatus('error', this)">Errors</button>
+                    </div>
+                    <div class="products-grid" id="watchlistGrid" style="margin-top: 16px;">
+                    </div>
+                    <div class="empty-state" id="watchlistEmptyState" style="display: none;">
+                        <div class="empty-state-icon">📦</div>
+                        <h3>No products yet</h3>
+                        <p>Start tracking product prices by adding your first item to the watchlist.</p>
+                        <button class="btn btn-primary" onclick="openAddProductModal()">
+                            ➕ Add Your First Product
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ ANALYTICS VIEW ═══ -->
+            <div id="analyticsView" style="display: none;">
+                <div class="page-header animate-fade-in">
+                    <div>
+                        <h1>Analytics</h1>
+                        <p>Detailed price analysis and trend visualization</p>
+                    </div>
+                    <button class="btn btn-ghost" onclick="exportAnalyticsCSV()" title="Export price history">📥 Export History</button>
+                </div>
+                <div class="stats-grid" id="analyticsStats">
+                    <div class="stat-card primary">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">💰</div>
+                        </div>
+                        <div class="stat-card-value" id="analyticsSavings">₹0</div>
+                        <div class="stat-card-label">Total Potential Savings</div>
+                    </div>
+                    <div class="stat-card success">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">📉</div>
+                        </div>
+                        <div class="stat-card-value" id="analyticsAvgDelta">₹0</div>
+                        <div class="stat-card-label">Average Price Delta</div>
+                    </div>
+                    <div class="stat-card info">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">🔄</div>
+                        </div>
+                        <div class="stat-card-value" id="analyticsTotalChecks">0</div>
+                        <div class="stat-card-label">Total Price Checks</div>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 24px;">
+                    <div class="chart-header">
+                        <h3>📊 Price Change Analysis</h3>
+                        <select class="form-input" id="analyticsProductSelect" onchange="loadAnalyticsChart()" style="width: 220px; padding: 8px;">
+                            <option value="">Select product...</option>
+                        </select>
+                    </div>
+                    <div class="chart-wrapper" style="height: 400px;">
+                        <canvas id="analyticsChart"></canvas>
+                    </div>
+                </div>
+                <!-- Price comparison table -->
+                <div class="chart-container" style="margin-top: 24px;">
+                    <h3 style="margin-bottom: 16px; color: var(--dark-100);">📋 Product Comparison</h3>
+                    <div style="overflow-x: auto;">
+                        <table id="comparisonTable" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid var(--border-subtle);">
+                                    <th style="text-align: left; padding: 12px 8px; color: var(--dark-400); font-weight: 600;">Product</th>
+                                    <th style="text-align: right; padding: 12px 8px; color: var(--dark-400); font-weight: 600;">Current</th>
+                                    <th style="text-align: right; padding: 12px 8px; color: var(--dark-400); font-weight: 600;">Target</th>
+                                    <th style="text-align: right; padding: 12px 8px; color: var(--dark-400); font-weight: 600;">Delta</th>
+                                    <th style="text-align: right; padding: 12px 8px; color: var(--dark-400); font-weight: 600;">Lowest</th>
+                                    <th style="text-align: right; padding: 12px 8px; color: var(--dark-400); font-weight: 600;">Highest</th>
+                                    <th style="text-align: center; padding: 12px 8px; color: var(--dark-400); font-weight: 600;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparisonTableBody">
+                                <tr><td colspan="7" style="text-align: center; padding: 24px; color: var(--dark-500);">No products tracked yet</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ SCHEDULER VIEW ═══ -->
+            <div id="schedulerView" style="display: none;">
+                <div class="page-header animate-fade-in">
+                    <div>
+                        <h1>Scheduler</h1>
+                        <p>Automated price monitoring and background job management</p>
+                    </div>
+                    <button class="btn btn-primary" id="triggerScanBtn" onclick="triggerManualScan()">
+                        🔄 Run Manual Scan
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card primary animate-fade-in">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">⚡</div>
+                        </div>
+                        <div class="stat-card-value" id="schedulerStatusLabel">Running</div>
+                        <div class="stat-card-label">Scheduler Status</div>
+                    </div>
+                    <div class="stat-card success animate-fade-in-delay">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">⏱️</div>
+                        </div>
+                        <div class="stat-card-value" id="schedulerInterval">24h</div>
+                        <div class="stat-card-label">Check Interval</div>
+                    </div>
+                    <div class="stat-card warning animate-fade-in-delay-2">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">📊</div>
+                        </div>
+                        <div class="stat-card-value" id="schedulerChecked">0</div>
+                        <div class="stat-card-label">Products Checked</div>
+                    </div>
+                    <div class="stat-card info animate-fade-in-delay-3">
+                        <div class="stat-card-header">
+                            <div class="stat-card-icon">📧</div>
+                        </div>
+                        <div class="stat-card-value" id="schedulerAlertsSent">0</div>
+                        <div class="stat-card-label">Alerts Sent</div>
+                    </div>
+                </div>
+
+                <!-- Scheduler Details -->
+                <div class="chart-container animate-fade-in-delay" style="margin-top: 24px;">
+                    <h3 style="margin-bottom: 20px; color: var(--dark-100);">📋 Scheduler Details</h3>
+                    <div style="display: grid; gap: 0;">
+                        <div style="display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border-subtle);">
+                            <span style="color: var(--dark-400); font-size: 14px;">Status</span>
+                            <span class="product-status active" id="schedulerStatus">Running</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border-subtle);">
+                            <span style="color: var(--dark-400); font-size: 14px;">Polling Interval</span>
+                            <span style="color: var(--dark-200); font-size: 14px; font-weight: 600;" id="schedulerIntervalDetail">Every 24 hours</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border-subtle);">
+                            <span style="color: var(--dark-400); font-size: 14px;">Last Scan</span>
+                            <span style="color: var(--dark-200); font-size: 14px; font-weight: 600;" id="schedulerLastRun">Never</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border-subtle);">
+                            <span style="color: var(--dark-400); font-size: 14px;">Products Checked (Last Run)</span>
+                            <span style="color: var(--dark-200); font-size: 14px; font-weight: 600;" id="schedulerCheckedDetail">0</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 14px 0;">
+                            <span style="color: var(--dark-400); font-size: 14px;">Alerts Sent (Last Run)</span>
+                            <span style="color: var(--dark-200); font-size: 14px; font-weight: 600;" id="schedulerAlertsSentDetail">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- How It Works -->
+                <div class="chart-container animate-fade-in-delay-2" style="margin-top: 24px;">
+                    <h3 style="margin-bottom: 16px; color: var(--dark-100);">ℹ️ How the Scheduler Works</h3>
+                    <div style="display: grid; gap: 16px; font-size: 14px; color: var(--dark-300);">
+                        <div style="display: flex; gap: 12px; align-items: flex-start;">
+                            <span style="font-size: 20px;">1️⃣</span>
+                            <div><strong style="color: var(--dark-200);">Automated Checks</strong> — The scheduler runs every 24 hours in the background, checking all active products for price changes.</div>
+                        </div>
+                        <div style="display: flex; gap: 12px; align-items: flex-start;">
+                            <span style="font-size: 20px;">2️⃣</span>
+                            <div><strong style="color: var(--dark-200);">Dual-Layer Scraping</strong> — Uses BeautifulSoup for static pages and Playwright for JavaScript-rendered content (SPAs).</div>
+                        </div>
+                        <div style="display: flex; gap: 12px; align-items: flex-start;">
+                            <span style="font-size: 20px;">3️⃣</span>
+                            <div><strong style="color: var(--dark-200);">Smart Alerts</strong> — When a product's price drops to or below your target, you get an email notification automatically.</div>
+                        </div>
+                        <div style="display: flex; gap: 12px; align-items: flex-start;">
+                            <span style="font-size: 20px;">4️⃣</span>
+                            <div><strong style="color: var(--dark-200);">Anti-Detection</strong> — User-Agent rotation and request staggering prevent blocking by e-commerce sites.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ SETTINGS VIEW ═══ -->
+            <div id="settingsView" style="display: none;">
+                <div class="page-header animate-fade-in">
+                    <div>
+                        <h1>Settings</h1>
+                        <p>Manage your account and notification preferences</p>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <h3 style="margin-bottom: 24px; color: var(--dark-100);">👤 Profile Settings</h3>
+                    <form id="settingsForm" onsubmit="handleUpdateProfile(event)">
+                        <div class="form-group">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-input" id="settingsUsername">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" class="form-input" id="settingsFullName">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Alert Email</label>
+                            <input type="email" class="form-input" id="settingsAlertEmail" placeholder="Separate email for price alerts">
+                            <small style="color: var(--dark-500); font-size: 12px; margin-top: 4px; display: block;">
+                                Leave empty to use your account email for alerts
+                            </small>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                    </form>
+                </div>
+                <div class="chart-container" style="margin-top: 24px;">
+                    <h3 style="margin-bottom: 24px; color: var(--dark-100);">🔒 Change Password</h3>
+                    <form id="passwordForm" onsubmit="handleChangePassword(event)">
+                        <div class="form-group">
+                            <label class="form-label">Current Password</label>
+                            <input type="password" class="form-input" id="currentPassword" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">New Password</label>
+                            <input type="password" class="form-input" id="newPassword" required minlength="6">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Update Password</button>
+                    </form>
+                </div>
+                <div class="chart-container" style="margin-top: 24px;">
+                    <h3 style="margin-bottom: 24px; color: var(--dark-100);">🗄️ Data Management</h3>
+                    <div style="display: grid; gap: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--surface-glass); border-radius: var(--radius-md);">
+                            <div>
+                                <div style="font-weight: 600; color: var(--dark-200);">Export All Data</div>
+                                <div style="font-size: 13px; color: var(--dark-400); margin-top: 2px;">Download all your products and price history as CSV</div>
+                            </div>
+                            <button class="btn btn-ghost btn-sm" onclick="exportAllData()">📥 Export</button>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--surface-glass); border-radius: var(--radius-md);">
+                            <div>
+                                <div style="font-weight: 600; color: var(--dark-200);">Account Info</div>
+                                <div style="font-size: 13px; color: var(--dark-400); margin-top: 2px;">Member since <span id="settingsMemberSince">-</span></div>
+                            </div>
+                            <span class="product-status active">Active</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ════════ ADD PRODUCT MODAL ════════ -->
+    <div class="modal-overlay" id="addProductModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>➕ Track New Product</h2>
+                <button class="modal-close" onclick="closeModal('addProductModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="addProductForm" onsubmit="handleAddProduct(event)">
+                    <div class="form-group">
+                        <label class="form-label">Product Name *</label>
+                        <input type="text" class="form-input" id="productName" placeholder="e.g., iPhone 15 Pro Max" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Product URL *</label>
+                        <input type="url" class="form-input" id="productUrl" placeholder="https://www.amazon.in/..." required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label class="form-label">Target Price (₹) *</label>
+                            <input type="number" class="form-input" id="productTargetPrice" placeholder="50000" step="0.01" min="1" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Currency</label>
+                            <select class="form-input" id="productCurrency">
+                                <option value="INR">₹ INR</option>
+                                <option value="USD">$ USD</option>
+                                <option value="EUR">€ EUR</option>
+                                <option value="GBP">£ GBP</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Scraper Engine</label>
+                        <select class="form-input" id="productScraperType">
+                            <option value="auto">Auto Detect</option>
+                            <option value="beautifulsoup">BeautifulSoup (Static)</option>
+                            <option value="playwright">Playwright (Dynamic/SPA)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Custom CSS Selector (Optional)</label>
+                        <input type="text" class="form-input" id="productSelector" placeholder="e.g., .a-price-whole">
+                        <small style="color: var(--dark-500); font-size: 12px; margin-top: 4px; display: block;">
+                            Leave empty to use auto-detected selectors for the platform
+                        </small>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeModal('addProductModal')">Cancel</button>
+                <button class="btn btn-primary" onclick="document.getElementById('addProductForm').requestSubmit()" id="addProductBtn">
+                    🚀 Start Tracking
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════ EDIT PRODUCT MODAL ════════ -->
+    <div class="modal-overlay" id="editProductModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>✏️ Edit Product</h2>
+                <button class="modal-close" onclick="closeModal('editProductModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="editProductForm" onsubmit="handleEditProduct(event)">
+                    <input type="hidden" id="editProductId">
+                    <div class="form-group">
+                        <label class="form-label">Product Name</label>
+                        <input type="text" class="form-input" id="editProductName" required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label class="form-label">Target Price</label>
+                            <input type="number" class="form-input" id="editTargetPrice" step="0.01" min="1" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Status</label>
+                            <select class="form-input" id="editProductStatus">
+                                <option value="active">Active</option>
+                                <option value="paused">Paused</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Scraper Engine</label>
+                        <select class="form-input" id="editScraperType">
+                            <option value="auto">Auto Detect</option>
+                            <option value="beautifulsoup">BeautifulSoup (Static)</option>
+                            <option value="playwright">Playwright (Dynamic/SPA)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Custom CSS Selector</label>
+                        <input type="text" class="form-input" id="editCssSelector" placeholder="Leave empty for auto-detect">
+                    </div>
+                    <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" id="editAlertEnabled" style="width: 18px; height: 18px; accent-color: var(--primary-500);">
+                        <label for="editAlertEnabled" class="form-label" style="margin: 0;">Enable price alerts for this product</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeModal('editProductModal')">Cancel</button>
+                <button class="btn btn-primary" onclick="document.getElementById('editProductForm').requestSubmit()" id="editProductBtn">
+                    💾 Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════ PRODUCT DETAIL MODAL ════════ -->
+    <div class="modal-overlay" id="productDetailModal">
+        <div class="modal" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2 id="detailProductName">Product Details</h2>
+                <button class="modal-close" onclick="closeModal('productDetailModal')">✕</button>
+            </div>
+            <div class="modal-body" id="productDetailBody">
+                <!-- Filled dynamically -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeModal('productDetailModal')">Close</button>
+                <button class="btn btn-ghost" id="detailEditBtn" onclick="">✏️ Edit</button>
+                <button class="btn btn-primary" id="detailScrapeBtn" onclick="">🔄 Scrape Now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════ CONFIRM DIALOG ════════ -->
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal" style="max-width: 420px;">
+            <div class="modal-header">
+                <h2 id="confirmTitle">Confirm Action</h2>
+                <button class="modal-close" onclick="closeModal('confirmModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage" style="color: var(--dark-300); font-size: 15px; line-height: 1.6;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeModal('confirmModal')">Cancel</button>
+                <button class="btn btn-primary" id="confirmAction" style="background: var(--danger-500);">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/dashboard.js"></script>
+</body>
+</html>
